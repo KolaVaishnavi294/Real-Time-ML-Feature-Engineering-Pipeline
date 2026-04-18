@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head><title>Feature Store Dashboard</title></head>
+<body style="font-family: sans-serif; padding: 20px;">
+    <h1>Real-Time Feature Engineering</h1>
+    <div style="display:flex; gap: 20px; margin-bottom: 30px;">
+        <div style="border:1px solid #ccc; padding:10px; border-radius:5px;">
+            <h3>Feature Freshness (Lag)</h3>
+            <div id="freshness">Loading...</div>
+        </div>
+        <div style="border:1px solid #ccc; padding:10px; border-radius:5px;">
+            <h3>Late Events Dropped</h3>
+            <div id="late_dropped">0</div>
+        </div>
+        <div style="border:1px solid #ccc; padding:10px; border-radius:5px;">
+            <h3>Watermark Lag (ms)</h3>
+            <div id="watermark_lag">0</div>
+        </div>
+    </div>
+    
+    <h2>Entity Viewer</h2>
+    <input type="text" id="entity_id" placeholder="e.g. user_10 or content_5" />
+    <button onclick="fetchFeatures()">Get Features</button>
+    
+    <pre id="features_output" style="background:#eee; padding:10px; border-radius:5px;"></pre>
+    
+    <script>
+        setInterval(() => {
+            fetch('/api/metrics').then(r=>r.json()).then(data => {
+                document.getElementById('late_dropped').innerText = data.late_events_dropped;
+                document.getElementById('watermark_lag').innerText = data.watermark_lag_ms;
+                
+                let freshnessHtml = "";
+                let now = new Date();
+                for (const [fname, time_str] of Object.entries(data.freshness || {})) {
+                    let ts = new Date(time_str);
+                    let diffMs = now - ts;
+                    if(diffMs < 0) diffMs = 0;
+                    freshnessHtml += `${fname}: ${(diffMs/1000).toFixed(1)}s ago<br>`;
+                }
+                if(freshnessHtml) {
+                    document.getElementById('freshness').innerHTML = freshnessHtml;
+                }
+            });
+        }, 2000);
+        
+        setInterval(() => {
+            let eid = document.getElementById('entity_id').value;
+            if(eid) {
+                fetchFeatures();
+            }
+        }, 5000);
+        
+        function fetchFeatures() {
+            let eid = document.getElementById('entity_id').value;
+            if(!eid) return;
+            fetch('/api/features/' + eid).then(r=>r.json()).then(data => {
+                document.getElementById('features_output').innerText = JSON.stringify(data, null, 2);
+            });
+        }
+    </script>
+</body>
+</html>
